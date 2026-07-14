@@ -42,16 +42,48 @@ check('settings nav', (await page.$eval('nav.topbar', (n) => n.getAttribute('ari
 check('practice select labeled', await page.$eval('#practiceSelect', (s) => !!s.getAttribute('aria-labelledby')));
 check('play button labeled', await page.$eval('#play', (b) => !!b.getAttribute('aria-label')));
 
-// SR summary
+// SR summary quality
 const summary = await page.$eval('#lessonSrSummary', (el) => el.textContent);
-check('lesson SR summary', summary.includes('Vertical Stack') && summary.includes('step 1 of'));
+check('lesson SR summary', summary.includes('Vertical Stack') && summary.includes('Step 1 of'));
+check('no bare in air', !/\bIn air\b/.test(summary), summary);
+
+// Play/Pause label
+for (let i = 0; i < 2; i++) await page.click('#next');
+check('play label', await page.$eval('#play', (b) => b.getAttribute('aria-label') === 'Play lesson'));
+await page.click('#play');
+await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Pause lesson');
+check('pause label', await page.$eval('#play', (b) => b.getAttribute('aria-label') === 'Pause lesson'));
+await page.click('#play');
+await page.waitForTimeout(100);
+
+// Step announce stays short on step change (no title repeat)
+await page.selectOption('#practiceSelect', 'pull');
+await page.evaluate(() => { step = 0; stop(); render(); });
+await page.click('#next');
+const announce2 = await page.$eval('#stepAnnounce', (el) => el.textContent);
+check('short step announce', announce2 === 'Step 2 of 23', announce2);
+
+// Dump swing step 1 — no triple disc holder
+await page.selectOption('#practiceSelect', 'dump');
+const dump1 = await page.$eval('#lessonSrSummary', (el) => el.textContent);
+const kiraCount = (dump1.match(/Kira/g) || []).length;
+check('dump step 1 concise', kiraCount <= 2, dump1);
+
 // Step 7 regression
 await page.selectOption('#practiceSelect', 'pull');
 for (let i = 0; i < 6; i++) await page.click('#next');
 const step7 = await page.$eval('#stepTitle', (el) => el.textContent);
 check('step 7 Antonio cuts', step7.includes('Antonio') && step7.toLowerCase().includes('cut'), step7);
 
-// Modal keyboard
+// Step 1 pucks not tab stops after leaving step 1
+await page.selectOption('#practiceSelect', 'pull');
+for (let i = 0; i < 2; i++) await page.click('#next');
+const puckTab = await page.evaluate(() => [...document.querySelectorAll('.puck.off')].some((p) => p.tabIndex === 0));
+check('no puck tab stops after step 1', !puckTab);
+
+// Skip link target
+check('skip link target', !!(await page.$('main#main-content')));
+
 await page.click('#editNames');
 await page.waitForSelector('#nameModal.open');
 check('modal dialog role', await page.$eval('#nameModal', (m) => m.getAttribute('role') === 'dialog'));
