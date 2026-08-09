@@ -122,7 +122,7 @@ label{color:#4d5755}
 const $=id=>document.getElementById(id);
 const defaultRosters={
  line1:{label:'Line 1',extras:[],extraTargets:['E','F'],players:[['Kira','KI','flex'],['Cole','CO','flex'],['Antonio','AN','cutter'],['April','AP','cutter'],['Lewis','LE','cutter'],['Richard','RI','cutter'],['Kristin','KR','cutter'],['Bash','BA','cutter'],['Charlie','CH','flex']]},
- line2:{label:'Line 2',extras:[],extraTargets:['G','E','F'],players:[['Harry','HA','flex'],['Amelia','AM','cutter'],['Jevin','JE','cutter'],['Melissa','ME','cutter'],['Nerar','NE','cutter'],['Jon','JO','flex'],['Megan','MEG','cutter'],['Daniela','DA','cutter'],['Kate','KA','cutter'],['Michelle','MI','handler']]},
+ line2:{label:'Line 2',extras:[],extraTargets:['G','E','F'],players:[['Harry','HA','flex'],['Amelia','AM','cutter'],['Jevin','JE','cutter'],['Melissa','ME','cutter'],['Nerar','NE','cutter'],['Jon','JO','flex'],['Megan','MEG','cutter'],['Kate','KA','cutter']]},
  subs:[]
 };
 const genericRosters={
@@ -131,13 +131,13 @@ const genericRosters={
  subs:[]
 };
 const rosterLineKeys=['line1','line2'];
-const defaultLineNames={line1:new Set(['Kira','Cole','Charlie','Antonio','Richard','April','Kristin','Lewis','Bash']),line2:new Set(['Michelle','Harry','Amelia','Jevin','Melissa','Nerar','Jon','Megan','Daniela','Kate'])};
-const defaultUnavailableToday=['Charlie','Michelle'];
+const defaultLineNames={line1:new Set(['Kira','Cole','Charlie','Antonio','Richard','April','Kristin','Lewis','Bash']),line2:new Set(['Harry','Amelia','Jevin','Melissa','Nerar','Jon','Megan','Kate'])};
+const defaultUnavailableToday=['Charlie'];
 const flexPlayerNames=new Set(['Kira','Cole','Charlie','Harry','Jon']);
-const handlerPlayerNames=new Set(['Michelle']);
+const handlerPlayerNames=new Set([]);
 function defaultRoleForName(name){const k=playerKey(name);if(handlerPlayerNames.has(k))return 'handler';if(flexPlayerNames.has(k))return 'flex';return 'cutter'}
 const clone=x=>JSON.parse(JSON.stringify(x));
-const rosterStore='ufc-rosters-v10', teamStore='ufc-selected-line-v1';
+const rosterStore='ufc-rosters-v11', teamStore='ufc-selected-line-v1';
 let rosters=clone(defaultRosters), team='line1', player='', selectedExtra='', sequence='pull', pullSide='middle', step=0, timer=null, sheetState='half', practiceInfoOpen=false;
 const debugMode=new URLSearchParams(location.search).get('debug')==='1';
 let debugEdits={}, debugBase={}, debugDrag=null, debugPanelDrag=null, debugLabel=null;
@@ -147,7 +147,7 @@ let introPull=null, introPullFrame=null, pendingDiscFrom=null;
 function readPlaybackSpeed(){try{const v=Number(localStorage.getItem(playbackSpeedStore));return playbackSpeeds.includes(v)?v:1}catch(e){return 1}}
 let playbackSpeed=readPlaybackSpeed();
 if(debugMode)document.body.classList.add('debug-mode');
-try{localStorage.removeItem('ufc-rosters');localStorage.removeItem('ufc-rosters-v2');localStorage.removeItem('ufc-rosters-v4');localStorage.removeItem('ufc-rosters-v3');localStorage.removeItem('ufc-rosters-v5');localStorage.removeItem('ufc-rosters-v6');localStorage.removeItem('ufc-rosters-v7');localStorage.removeItem('ufc-rosters-v8');localStorage.removeItem('ufc-rosters-v9');const saved=localStorage.getItem(rosterStore);if(saved)rosters=JSON.parse(saved)}catch(e){}
+try{localStorage.removeItem('ufc-rosters');localStorage.removeItem('ufc-rosters-v2');localStorage.removeItem('ufc-rosters-v4');localStorage.removeItem('ufc-rosters-v3');localStorage.removeItem('ufc-rosters-v5');localStorage.removeItem('ufc-rosters-v6');localStorage.removeItem('ufc-rosters-v7');localStorage.removeItem('ufc-rosters-v8');localStorage.removeItem('ufc-rosters-v9');let saved=localStorage.getItem(rosterStore);if(!saved){const prev=localStorage.getItem('ufc-rosters-v10');if(prev)saved=prev}if(saved)rosters=JSON.parse(saved);localStorage.removeItem('ufc-rosters-v10')}catch(e){}
 try{const savedTeam=localStorage.getItem(teamStore);if(savedTeam==='line1'||savedTeam==='line2')team=savedTeam}catch(e){}
 function normalizeRosters(){Object.entries(defaultRosters).forEach(([k,v])=>{if(k==='subs'){if(!Array.isArray(rosters.subs))rosters.subs=clone(v);return}if(!rosters[k])rosters[k]=clone(v);if(!Array.isArray(rosters[k].players)||rosters[k].players.length<7)rosters[k].players=clone(v.players);if(Array.isArray(rosters[k].subs)&&!Array.isArray(rosters[k].extras))rosters[k].extras=rosters[k].subs;if(!Array.isArray(rosters[k].extras))rosters[k].extras=clone(v.extras||[]);if(!Array.isArray(rosters[k].extraTargets))rosters[k].extraTargets=clone(v.extraTargets||[]);delete rosters[k].subs;if(!rosters[k].label)rosters[k].label=v.label});if(!Array.isArray(rosters.subs))rosters.subs=clone(defaultRosters.subs||[])}
 function migrateExtrasToLines(){let changed=false;rosterLineKeys.forEach(k=>{const r=rosters[k];if(!r||!Array.isArray(r.players))return;const extras=Array.isArray(r.extras)?r.extras.map(firstName).filter(Boolean):[];if(!extras.length)return;const have=new Set(r.players.map(p=>playerKey(p[0])));extras.forEach(n=>{if(!n||have.has(n))return;r.players.push([n,'',defaultRoleForName(n)]);have.add(n);changed=true});r.extras=[]});return changed}
@@ -163,12 +163,16 @@ if(migrateRoleDefaults()||migrateAbbrDefaults())try{localStorage.setItem(rosterS
 function sortLinePlayersByAvailability(lineKey){const r=rosters[lineKey];if(!r||!Array.isArray(r.players))return false;const avail=[],away=[];r.players.forEach(p=>{(getAvailability(p[0])==='away'?away:avail).push(p)});const next=[...avail,...away];if(next.length!==r.players.length||next.every((p,i)=>p===r.players[i]))return false;r.players=next;return true}
 function migrateAllLineAvailabilityOrder(){let changed=false;rosterLineKeys.forEach(k=>{if(sortLinePlayersByAvailability(k))changed=true});return changed}
 function migrateLine2Roster(){const d=defaultRosters.line2,l2=rosters.line2,l1=rosters.line1;if(!d||!l2||!l1||!Array.isArray(l2.players)||l2.players.length<7)return false;const l2names=l2.players.slice(0,7).map(p=>playerKey(p[0])),l1names=l1.players.slice(0,7).map(p=>playerKey(p[0]));if(l2names.length===7&&l2names.every((n,i)=>n===l1names[i])){rosters.line2=clone(d);return true}return false}
-if(migrateLine2Roster())try{localStorage.setItem(rosterStore,JSON.stringify(rosters))}catch(e){}
+const legacyLine2Removed=new Set(['Michelle','Daniela']),oldDefaultLine2Names=new Set(['Michelle','Harry','Amelia','Jevin','Melissa','Nerar','Jon','Megan','Daniela','Kate']);
+function migrateRemoveLegacyLine2Players(){let changed=false;const l2=rosters.line2;if(l2?.players){const current=new Set(l2.players.map(p=>playerKey(p[0])).filter(Boolean));if(current.size===oldDefaultLine2Names.size&&[...oldDefaultLine2Names].every(n=>current.has(n))){rosters.line2=clone(defaultRosters.line2);changed=true}else{const before=l2.players.length;l2.players=l2.players.filter(p=>!legacyLine2Removed.has(playerKey(p[0])));if(l2.players.length!==before)changed=true}}if(Array.isArray(rosters.subs)){const sb=rosters.subs.length;rosters.subs=rosters.subs.filter(p=>!legacyLine2Removed.has(playerKey(p[0])));if(rosters.subs.length!==sb)changed=true}return changed}
+function cleanupLegacyLine2Availability(){let changed=false;legacyLine2Removed.forEach(n=>{if(todaysLineup.availability[n]){delete todaysLineup.availability[n];changed=true}});if(changed)saveLineup();return changed}
+if(migrateLine2Roster()||migrateRemoveLegacyLine2Players())try{localStorage.setItem(rosterStore,JSON.stringify(rosters))}catch(e){}
 try{if(!localStorage.getItem(rosterStore))localStorage.setItem(rosterStore,JSON.stringify(rosters))}catch(e){}
 const lineupStore='ufc-todays-lineup-v1';
 const defaultLineup=()=>({enabled:false,assignments:{A:'',B:'',C:'',D:'',E:'',F:'',G:''},availability:{}});
 let todaysLineup=defaultLineup();
 try{const savedLineup=localStorage.getItem(lineupStore);if(savedLineup){const parsed=JSON.parse(savedLineup);todaysLineup={...defaultLineup(),...parsed,assignments:{...defaultLineup().assignments,...parsed.assignments||{}}}}else{defaultUnavailableToday.forEach(n=>{const k=playerKey(n);if(k)todaysLineup.availability[k]='away'});saveLineup()}}catch(e){}
+if(cleanupLegacyLine2Availability())try{localStorage.setItem(rosterStore,JSON.stringify(rosters))}catch(e){}
 if(migrateAllLineAvailabilityOrder())try{localStorage.setItem(rosterStore,JSON.stringify(rosters))}catch(e){}
 function normalizeRole(r){const v=String(r||'').toLowerCase();if(v==='handler')return 'handler';if(v==='cutter')return 'cutter';if(v==='hybrid')return 'flex';return 'flex'}
 function getPlayerRole(n,rosterRole){return normalizeRole(rosterRole??findRosterPlayer(n)?.rosterRole)}
